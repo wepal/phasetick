@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101114">
+<title>PhaseTick</title>
+<meta name="claude:search" content="PhaseTick is a phone-friendly metronome with a dial and a rotating hand. Pitch, interval and offset are adjustable, two devices can be aligned with Calibrate, and each click can flash the screen.">
+<style>
+:root{--bg:#101114;--card:#1c1e23;--fg:#f4f4f5;--dim:#9a9ca3;--red:#ff453a;--blue:#0a84ff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}
+main{display:flex;flex-direction:column;gap:12px;height:100vh;height:100dvh;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px)}
+#face{flex:1;min-height:180px;width:100%}
+.card{background:var(--card);border-radius:20px;padding:4px 16px}
+.row{padding:8px 0}
+.row+.row{border-top:1px solid #2c2f36}
+.head{display:flex;justify-content:space-between;font-size:15px;color:var(--dim)}
+output{color:var(--fg);font-variant-numeric:tabular-nums;font-weight:600}
+.track{position:relative;height:40px}
+.track.mid::before{content:"";position:absolute;left:calc(50% - 2px);top:-2px;width:4px;height:44px;border-radius:2px;background:var(--dim)}
+input{-webkit-appearance:none;appearance:none;position:relative;width:100%;height:40px;background:transparent;touch-action:none}
+input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#3a3d45}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-12px;border-radius:50%;background:#fff}
+input::-moz-range-track{height:6px;border-radius:3px;background:#3a3d45}
+input::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:50%;background:#fff}
+.bar{display:flex;gap:12px}
+button{height:64px;border:0;border-radius:20px;background:var(--card);color:var(--fg);font:600 18px system-ui,-apple-system,sans-serif;touch-action:manipulation}
+button:active{filter:brightness(1.4)}
+#cal{flex:1}
+#mute,#flash{width:72px;display:grid;place-items:center}
+#mute[aria-pressed="false"],#flash[aria-pressed="true"]{background:var(--blue)}
+#mute svg,#flash svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mute[aria-pressed="true"] .on,#mute[aria-pressed="false"] .off{display:none}
+#face{touch-action:none;cursor:pointer}
+#white{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:10}
+</style>
+</head>
+<body>
+<main>
+<svg id="face" viewBox="-108 -110 216 220" role="img" aria-label="Dial with hand and red click marker">
+<circle r="100" fill="var(--card)" stroke="var(--fg)" stroke-width="2"/>
+<g id="dial" stroke="var(--fg)" fill="var(--fg)"></g>
+<text y="34" text-anchor="middle" font-size="11" fill="var(--dim)">ms</text>
+<g id="mark"><line y1="-85" y2="-100" stroke="var(--red)" stroke-width="5"/><circle cy="-100" r="7" fill="var(--red)"/></g>
+<line id="hand" y1="14" y2="-86" stroke="var(--fg)" stroke-width="4" stroke-linecap="round"/>
+<circle r="6" fill="var(--fg)"/>
+</svg>
+<div class="card">
+<div class="row"><div class="head"><label for="f">Pitch</label><output id="fo"></output></div><div class="track"><input id="f" type="range" min="500" max="6000" step="50" value="3000"></div></div>
+<div class="row"><div class="head"><label for="i">Interval</label><output id="io"></output></div><div class="track"><input id="i" type="range" min="300" max="1000" step="10" value="600"></div></div>
+<div class="row"><div class="head"><label for="v">Offset</label><output id="vo"></output></div><div class="track mid"><input id="v" type="range" min="-600" max="600" step="1" value="0"></div></div>
+</div>
+<div class="bar">
+<button id="cal">Calibrate</button>
+<button id="mute" aria-label="Sound" aria-pressed="true">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="off" d="M17 9l5 6M22 9l-5 6"/><path class="on" d="M16.5 8.5a5 5 0 010 7M19.5 5.5a9 9 0 010 13"/></svg>
+</button>
+<button id="flash" aria-label="Flash" aria-pressed="false">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 9-13h-6z"/></svg>
+</button>
+</div>
+</main>
+<div id="white"></div>
+<script>
+const $=id=>document.getElementById(id);
+const f=$('f'),iv=$('i'),v=$('v'),mute=$('mute'),flash=$('flash'),white=$('white'),face=$('face');
+let flashOn=false,queue=[],whiteTimer;
+let ctx,buf,muted=true,T=0.6,last=0,skew=0,map=null,hidden=null;
+const clock=()=>performance.now()/1000+skew;
+let t0=clock();
+let offset=0; // offset in ms, independent of the interval
+
+function el(n,a){const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);$('dial').appendChild(e);return e;}
+function dial(){
+  $('dial').textContent='';
+  const ms=+iv.value;
+  for(let m=0;m<ms;m+=20){
+    const w=m/ms*360,big=m%100===0;
+    el('line',{y1:big?-89:-95,y2:-100,'stroke-width':big?2:0.7,transform:'rotate('+w+')'});
+    if(big&&(m===0||360-w>20)){
+      const r=w*Math.PI/180;
+      el('text',{x:72*Math.sin(r),y:-72*Math.cos(r)+5,'text-anchor':'middle','font-size':14,stroke:'none'}).textContent=m;
+    }
+  }
+}
+function labels(){
+  $('fo').textContent=f.value+' Hz';
+  $('io').textContent=iv.value+' ms';
+  v.min=-iv.value;v.max=iv.value;v.value=offset;
+  $('vo').textContent=(offset>0?'+':'')+offset+' ms';
+  $('mark').setAttribute('transform','rotate('+offset/iv.value*360+')');
+}
+function makeClick(){
+  if(!ctx)return;
+  const sr=ctx.sampleRate,n=Math.round(sr*0.04),hz=+f.value;
+  buf=ctx.createBuffer(1,n,sr);
+  const d=buf.getChannelData(0);
+  for(let k=0;k<n;k++){
+    const env=Math.min(1,(n-k)/(sr*0.01));
+    d[k]=Math.sin(2*Math.PI*hz*k/sr+0.01)>=0?env:-env;
+  }
+}
+function play(when){
+  const s=ctx.createBufferSource();
+  s.buffer=buf;s.connect(ctx.destination);s.start(when);
+}
+function schedule(){
+  const sound=!muted&&ctx&&ctx.state==='running';
+  if(!sound&&!flashOn)return;
+  const now=clock();
+  let lat=0;
+  if(sound){
+    const diff=ctx.currentTime-now;
+    if(map===null||Math.abs(diff-map)>0.05)map=diff;else map+=(diff-map)*0.02;
+    lat=ctx.outputLatency||0;
+  }
+  if(last<now-2*T)last=now-0.5*T;
+  for(;;){
+    const ref=t0+offset/1000;
+    const t=ref+Math.ceil((last+0.5*T-ref)/T)*T;
+    if(t-lat>=now+0.12)break;
+    last=Math.max(t,now+lat);
+    if(sound)play(Math.max(ctx.currentTime,last+map-lat));
+    if(flashOn)queue.push(last);
+  }
+}
+function draw(){
+  const now=clock(),p=(((now-t0)/T)%1+1)%1;
+  $('hand').setAttribute('transform','rotate('+p*360+')');
+  while(queue.length&&queue[0]<=now+0.008){
+    if(queue.shift()>now-0.1){
+      white.style.opacity=1;
+      clearTimeout(whiteTimer);
+      whiteTimer=setTimeout(()=>white.style.opacity=0,70);
+    }
+  }
+  requestAnimationFrame(draw);
+}
+let lock=null;
+async function keepAwake(){
+  try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen');}catch(e){}
+}
+
+mute.onclick=()=>{
+  muted=!muted;
+  mute.setAttribute('aria-pressed',muted);
+  if(!muted){
+    try{navigator.audioSession.type='playback';}catch(e){}
+    if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();makeClick();}
+    ctx.resume();
+    map=null;
+    if(!flashOn)last=clock()-0.5*T;
+  }else if(ctx){ctx.suspend();}
+};
+iv.oninput=()=>{const n=iv.value/1000,now=clock();t0=now-(now-t0)/T*n;T=n;dial();labels();};
+v.oninput=()=>{offset=Number(v.value);labels();};
+flash.onclick=()=>{
+  flashOn=!flashOn;
+  flash.setAttribute('aria-pressed',flashOn);
+  queue=[];
+  if(flashOn&&muted)last=clock()-0.5*T;
+};
+function point(e){
+  const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(face.getScreenCTM().inverse());
+  return {r:Math.hypot(q.x,q.y),turn:Math.atan2(q.x,-q.y)/(2*Math.PI)};
+}
+function setMark(turn,follow){
+  const ms=Number(iv.value),d=turn-offset/ms,grab=Math.abs(d-Math.round(d))<0.04;
+  let x=turn*ms;
+  if(follow||grab){
+    x+=Math.round((offset-x)/ms)*ms;
+    const max=Math.max(ms,Math.abs(offset));
+    if(x>max)x-=ms;
+    if(x<-max)x+=ms;
+  }
+  offset=Math.round(x);
+  labels();
+}
+let drag=null;
+face.addEventListener('pointerdown',e=>{
+  const q=point(e);
+  if(drag!==null||q.r<55||q.r>125)return;
+  drag=e.pointerId;face.setPointerCapture(drag);setMark(q.turn,false);
+});
+face.addEventListener('pointermove',e=>{if(e.pointerId===drag)setMark(point(e).turn,true);});
+face.addEventListener('lostpointercapture',()=>drag=null);
+f.oninput=()=>{makeClick();labels();};
+$('cal').onclick=()=>{t0+=offset/1000;offset=0;labels();};
+document.addEventListener('pointerdown',keepAwake);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hidden=Date.now()-performance.now();return;}
+  if(hidden!==null){
+    const gap=(Date.now()-performance.now()-hidden)/1000;
+    if(Math.abs(gap)>0.05)skew+=gap;
+  }
+  map=null;keepAwake();
+  if(ctx&&!muted)ctx.resume();
+});
+
+dial();labels();keepAwake();draw();
+setInterval(schedule,25);
+</script>
+</body>
+</html>
