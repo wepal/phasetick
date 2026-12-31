@@ -69,9 +69,11 @@ button:active{filter:brightness(1.4)}
 const $=id=>document.getElementById(id);
 const f=$('f'),iv=$('i'),v=$('v'),mute=$('mute'),flash=$('flash'),white=$('white'),face=$('face');
 let flashOn=false,queue=[],whiteTimer;
-let ctx,buf,muted=true,T=0.6,last=0,skew=0,map=null,hidden=null;
-const clock=()=>performance.now()/1000+skew;
-let t0=clock();
+let ctx,buf,muted=true,T=0.6,last=0,map=null;
+// system time is read once at load, then only the monotonic counter is used
+const start=Date.now()-performance.now();
+const clock=()=>(start+performance.now())/1000;
+let cal=0; // calibration in s; ticks are at n*T + cal + offset
 let offset=0; // offset in ms, independent of the interval
 
 function el(n,a){const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);$('dial').appendChild(e);return e;}
@@ -120,7 +122,7 @@ function schedule(){
   }
   if(last<now-2*T)last=now-0.5*T;
   for(;;){
-    const ref=t0+offset/1000;
+    const ref=cal+offset/1000;
     const t=ref+Math.ceil((last+0.5*T-ref)/T)*T;
     if(t-lat>=now+0.12)break;
     last=Math.max(t,now+lat);
@@ -129,7 +131,7 @@ function schedule(){
   }
 }
 function draw(){
-  const now=clock(),p=(((now-t0)/T)%1+1)%1;
+  const now=clock(),p=(((now-cal)/T)%1+1)%1;
   $('hand').setAttribute('transform','rotate('+p*360+')');
   while(queue.length&&queue[0]<=now+0.008){
     if(queue.shift()>now-0.1){
@@ -156,7 +158,7 @@ mute.onclick=()=>{
     if(!flashOn)last=clock()-0.5*T;
   }else if(ctx){ctx.suspend();}
 };
-iv.oninput=()=>{const n=iv.value/1000,now=clock();t0=now-(now-t0)/T*n;T=n;dial();labels();};
+iv.oninput=()=>{T=iv.value/1000;dial();labels();};
 v.oninput=()=>{offset=Number(v.value);labels();};
 flash.onclick=()=>{
   flashOn=!flashOn;
@@ -189,14 +191,10 @@ face.addEventListener('pointerdown',e=>{
 face.addEventListener('pointermove',e=>{if(e.pointerId===drag)setMark(point(e).turn,true);});
 face.addEventListener('lostpointercapture',()=>drag=null);
 f.oninput=()=>{makeClick();labels();};
-$('cal').onclick=()=>{t0+=offset/1000;offset=0;labels();};
+$('cal').onclick=()=>{cal+=offset/1000;offset=0;labels();};
 document.addEventListener('pointerdown',keepAwake);
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){hidden=Date.now()-performance.now();return;}
-  if(hidden!==null){
-    const gap=(Date.now()-performance.now()-hidden)/1000;
-    if(Math.abs(gap)>0.05)skew+=gap;
-  }
+  if(document.hidden)return;
   map=null;keepAwake();
   if(ctx&&!muted)ctx.resume();
 });
