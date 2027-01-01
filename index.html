@@ -108,9 +108,12 @@ function makeClick(){
     d[k]=Math.sin(2*Math.PI*hz*k/sr+0.01)>=0?env:-env;
   }
 }
+// muted ticks keep playing at -60 dB, so that the audio hardware stays awake
+const QUIET=0.001;
+let master;
 function play(when){
   const s=ctx.createBufferSource();
-  s.buffer=buf;s.connect(ctx.destination);s.start(when);
+  s.buffer=buf;s.connect(master);s.start(when);
 }
 // debug overlay: add ?debug to the URL
 const DEBUG=new URLSearchParams(location.search).has('debug');
@@ -203,7 +206,7 @@ function schedule(){
     // nobody hears it while muted, so take over directly
     if(map===null||muted)[map,lat]=target;
   }
-  const sound=running&&!muted;
+  const sound=running; // also while muted (quietly)
   if(!sound&&!flashOn)return;
   const delay=sound?lat:0;
   if(last<now-2*T)last=now-0.5*T;
@@ -246,16 +249,15 @@ function startAudio(){
   if(!ctx){
     try{navigator.audioSession.type='playback';}catch(e){}
     ctx=new (window.AudioContext||window.webkitAudioContext)();makeClick();
+    master=ctx.createGain();master.gain.value=muted?QUIET:1;master.connect(ctx.destination);
   }
   if(ctx.state!=='running')ctx.resume();
 }
 mute.onclick=()=>{
   muted=!muted;
   mute.setAttribute('aria-pressed',muted);
-  if(!muted){
-    startAudio();
-    if(!flashOn)last=clock()+lat-0.5*T;
-  }
+  startAudio();
+  master.gain.setValueAtTime(muted?QUIET:1,ctx.currentTime);
 };
 iv.oninput=()=>{T=iv.value/1000;dial();labels();};
 v.oninput=()=>{offset=Number(v.value);labels();};
