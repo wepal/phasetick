@@ -69,7 +69,8 @@ button:active{filter:brightness(1.4)}
 const $=id=>document.getElementById(id);
 const f=$('f'),iv=$('i'),v=$('v'),mute=$('mute'),flash=$('flash'),white=$('white'),face=$('face');
 let flashOn=false,queue=[],whiteTimer;
-let ctx,buf,muted=true,T=0.6,last=0,map=null,lat=0,samples=[];
+let ctx,buf,muted=true,T=0.6,last=0,map=null,lat=0,samples=[],target=null;
+const MAX_SAMPLES=2400; // about 1 minute, then the values are frozen
 // system time is read once at load, then only the monotonic counter is used
 const start=Date.now()-performance.now();
 const clock=()=>(start+performance.now())/1000;
@@ -111,19 +112,20 @@ function play(when){
   s.buffer=buf;s.connect(ctx.destination);s.start(when);
 }
 function schedule(){
-  const running=!muted&&ctx&&ctx.state==='running';
-  if(!running&&!flashOn)return;
+  const running=ctx&&ctx.state==='running';
   const now=clock();
-  // measure audio clock offset and latency once, then keep them fixed (avoids jitter)
-  if(running&&map===null){
-    samples.push([ctx.currentTime-now,ctx.outputLatency||0]);
-    if(samples.length>=60){
-      const pick=(i,q)=>samples.map(x=>x[i]).sort((x,y)=>x-y)[Math.floor(q*(samples.length-1))];
-      map=pick(0,0.9);lat=pick(1,0.5);samples=[];
-      if(!flashOn)last=now+lat-0.5*T;
+  // statistics of audio clock offset and latency, also while muted
+  if(running&&samples.length<MAX_SAMPLES){
+    const x=[ctx.currentTime-now,ctx.outputLatency||0];
+    samples.push(x);
+    if(!target||samples.length%40===0){
+      const pick=(i,q)=>samples.map(y=>y[i]).sort((a,b)=>a-b)[Math.floor(q*(samples.length-1))];
+      target=[pick(0,0.9),pick(1,0.5)];
     }
+    // nobody hears it while muted, so take over directly
+    if(map===null||muted)[map,lat]=target;
   }
-  const sound=running&&map!==null;
+  const sound=running&&!muted;
   if(!sound&&!flashOn)return;
   const delay=sound?lat:0;
   if(last<now-2*T)last=now-0.5*T;
@@ -132,7 +134,12 @@ function schedule(){
     const t=ref+Math.ceil((last+0.5*T-ref)/T)*T;
     if(t-delay>=now+0.12)break;
     last=Math.max(t,now+delay);
-    if(sound)play(Math.max(ctx.currentTime,last+map-lat));
+    if(sound){
+      play(Math.max(ctx.currentTime,last+map-delay));
+      // move towards the statistics: 1 ms per click, large errors at once
+      const ease=(v,t)=>Math.abs(t-v)>0.02?t:v+Math.max(-0.001,Math.min(0.001,t-v));
+      map=ease(map,target[0]);lat=ease(lat,target[1]);
+    }
     if(flashOn)queue.push(last);
   }
 }
@@ -153,16 +160,21 @@ async function keepAwake(){
   try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen');}catch(e){}
 }
 
+// the audio output keeps running, muting only skips the clicks
+function startAudio(){
+  if(!ctx){
+    try{navigator.audioSession.type='playback';}catch(e){}
+    ctx=new (window.AudioContext||window.webkitAudioContext)();makeClick();
+  }
+  if(ctx.state!=='running')ctx.resume();
+}
 mute.onclick=()=>{
   muted=!muted;
   mute.setAttribute('aria-pressed',muted);
   if(!muted){
-    try{navigator.audioSession.type='playback';}catch(e){}
-    if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();makeClick();}
-    ctx.resume();
-    map=null;samples=[];
-    if(!flashOn)last=clock()-0.5*T;
-  }else if(ctx){ctx.suspend();}
+    startAudio();
+    if(!flashOn)last=clock()+lat-0.5*T;
+  }
 };
 iv.oninput=()=>{T=iv.value/1000;dial();labels();};
 v.oninput=()=>{offset=Number(v.value);labels();};
@@ -198,14 +210,16 @@ face.addEventListener('pointermove',e=>{if(e.pointerId===drag)setMark(point(e).t
 face.addEventListener('lostpointercapture',()=>drag=null);
 f.oninput=()=>{makeClick();labels();};
 $('cal').onclick=()=>{cal+=offset/1000;offset=0;labels();};
-document.addEventListener('pointerdown',keepAwake);
+document.addEventListener('pointerdown',()=>{startAudio();keepAwake();});
+document.addEventListener('pointerup',startAudio);
+document.addEventListener('keydown',startAudio);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return;
-  map=null;samples=[];keepAwake();
-  if(ctx&&!muted)ctx.resume();
+  map=null;target=null;samples=[];keepAwake();
+  if(ctx)ctx.resume();
 });
 
-dial();labels();keepAwake();draw();
+dial();labels();keepAwake();draw();startAudio();
 setInterval(schedule,25);
 </script>
 </body>
