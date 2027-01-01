@@ -111,7 +111,76 @@ function play(when){
   const s=ctx.createBufferSource();
   s.buffer=buf;s.connect(ctx.destination);s.start(when);
 }
+// debug overlay: add ?debug to the URL
+const DEBUG=new URLSearchParams(location.search).has('debug');
+const dbg={iv:[],ots:[],lead:[],timer:[],flash:[],late:0,clicks:0,prev:null,key:'',tick:0,min:1e9,max:-1e9};
+const keep=(a,x)=>{a.push(x);if(a.length>100)a.shift();};
+function stat(a){
+  if(!a.length)return '-';
+  const m=a.reduce((p,x)=>p+x,0)/a.length;
+  const sd=Math.sqrt(a.reduce((p,x)=>p+(x-m)**2,0)/a.length);
+  return 'avg '+m.toFixed(2)+'  sd '+sd.toFixed(2)+'  ['+Math.min(...a).toFixed(1)+' .. '+Math.max(...a).toFixed(1)+']';
+}
+function debugClick(want){
+  const when=want,now=ctx.currentTime,key=iv.value+'/'+offset+'/'+cal;
+  if(key!==dbg.key){dbg.key=key;dbg.prev=null;dbg.iv=[];dbg.ots=[];}
+  dbg.clicks++;
+  if(when<now)dbg.late++;
+  keep(dbg.lead,(when-now)*1000);
+  const at=Math.max(now,when);
+  if(dbg.prev!==null){const d=at-dbg.prev;keep(dbg.iv,(d-Math.max(1,Math.round(d/T))*T)*1000);}
+  dbg.prev=at;
+  const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
+  if(ts&&ts.performanceTime>0){
+    // when the browser expects this click to be output, compared with the grid
+    keep(dbg.ots,ts.performanceTime+(at-ts.contextTime)*1000-(last*1000-start));
+  }
+}
+function debugShow(){
+  const ms=x=>x===undefined||x===null?'n/a':(x*1000).toFixed(2)+' ms';
+  const c=ctx||{},ts=ctx&&ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
+  const ol=c.outputLatency;
+  if(ol!==undefined&&c.state==='running'){dbg.min=Math.min(dbg.min,ol);dbg.max=Math.max(dbg.max,ol);}
+  const col=i=>samples.map(x=>x[i]*1000),spread=i=>{
+    if(!samples.length)return '-';
+    const a=col(i).sort((x,y)=>x-y),q=p=>a[Math.floor(p*(a.length-1))];
+    return 'p10..p90 '+(q(0.9)-q(0.1)).toFixed(2)+' ms';
+  };
+  const now=clock();
+  $('debug').textContent=[
+    'AUDIO',
+    'state          '+(c.state||'none')+(muted?' (muted)':''),
+    'sampleRate     '+(c.sampleRate||'n/a'),
+    'baseLatency    '+ms(c.baseLatency),
+    'outputLatency  '+ms(ol),
+    '  min / max    '+(dbg.max<0?'n/a':ms(dbg.min)+' / '+ms(dbg.max)),
+    'OTS latency    '+(ts&&ts.performanceTime>0?ms(c.currentTime-ts.contextTime-(performance.now()-ts.performanceTime)/1000):'n/a'),
+    'STATISTICS',
+    'samples        '+samples.length+' / '+MAX_SAMPLES,
+    'map applied    '+(map===null?'n/a':map.toFixed(5)+' s'),
+    'map - target   '+(target?ms(map-target[0]):'n/a'),
+    'map spread     '+spread(0),
+    'lat applied    '+ms(lat),
+    'lat target     '+(target?ms(target[1]):'n/a'),
+    'lat spread     '+spread(1),
+    'CLOCKS',
+    'audio - mono   '+(target?ms(c.currentTime-now-target[0]):'n/a')+' (vs target)',
+    'system - mono  '+(Date.now()-now*1000).toFixed(0)+' ms',
+    'GRID',
+    'interval       '+iv.value+' ms',
+    'offset         '+offset+' ms',
+    'calibration    '+(((cal%T)+T)%T*1000).toFixed(1)+' ms (mod interval)',
+    'JITTER (ms, last 100)',
+    'click interval '+stat(dbg.iv),
+    'est. output    '+stat(dbg.ots),
+    'schedule lead  '+stat(dbg.lead),
+    'timer gap      '+stat(dbg.timer),
+    'flash delay    '+stat(dbg.flash),
+    'clicks / late  '+dbg.clicks+' / '+dbg.late
+  ].join('\n');
+}
 function schedule(){
+  if(DEBUG){const p=performance.now();if(dbg.tick)keep(dbg.timer,p-dbg.tick);dbg.tick=p;}
   const running=ctx&&ctx.state==='running';
   const now=clock();
   // statistics of audio clock offset and latency, also while muted
@@ -135,6 +204,7 @@ function schedule(){
     if(t-delay>=now+0.12)break;
     last=Math.max(t,now+delay);
     if(sound){
+      if(DEBUG)debugClick(last+map-delay);
       play(Math.max(ctx.currentTime,last+map-delay));
       // move towards the statistics: 1 ms per click, large errors at once
       const ease=(v,t)=>Math.abs(t-v)>0.02?t:v+Math.max(-0.001,Math.min(0.001,t-v));
@@ -147,7 +217,9 @@ function draw(){
   const now=clock(),p=(((now-cal)/T)%1+1)%1;
   $('hand').setAttribute('transform','rotate('+p*360+')');
   while(queue.length&&queue[0]<=now+0.008){
-    if(queue.shift()>now-0.1){
+    const due=queue.shift();
+    if(DEBUG)keep(dbg.flash,(now-due)*1000);
+    if(due>now-0.1){
       white.style.opacity=1;
       clearTimeout(whiteTimer);
       whiteTimer=setTimeout(()=>white.style.opacity=0,70);
@@ -221,6 +293,13 @@ document.addEventListener('visibilitychange',()=>{
 
 dial();labels();keepAwake();draw();startAudio();
 setInterval(schedule,25);
+if(DEBUG){
+  const p=document.createElement('pre');
+  p.id='debug';
+  p.style.cssText='position:fixed;inset:0;z-index:20;pointer-events:none;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 8px;font:11px/1.35 monospace;color:#3f6;background:rgba(0,0,0,.45);text-shadow:0 0 2px #000';
+  document.body.appendChild(p);
+  setInterval(debugShow,250);
+}
 </script>
 </body>
 </html>
