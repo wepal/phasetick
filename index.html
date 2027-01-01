@@ -69,7 +69,7 @@ button:active{filter:brightness(1.4)}
 const $=id=>document.getElementById(id);
 const f=$('f'),iv=$('i'),v=$('v'),mute=$('mute'),flash=$('flash'),white=$('white'),face=$('face');
 let flashOn=false,queue=[],whiteTimer;
-let ctx,buf,muted=true,T=0.6,last=0,map=null;
+let ctx,buf,muted=true,T=0.6,last=0,map=null,lat=0,samples=[];
 // system time is read once at load, then only the monotonic counter is used
 const start=Date.now()-performance.now();
 const clock=()=>(start+performance.now())/1000;
@@ -111,21 +111,27 @@ function play(when){
   s.buffer=buf;s.connect(ctx.destination);s.start(when);
 }
 function schedule(){
-  const sound=!muted&&ctx&&ctx.state==='running';
-  if(!sound&&!flashOn)return;
+  const running=!muted&&ctx&&ctx.state==='running';
+  if(!running&&!flashOn)return;
   const now=clock();
-  let lat=0;
-  if(sound){
-    const diff=ctx.currentTime-now;
-    if(map===null||Math.abs(diff-map)>0.05)map=diff;else map+=(diff-map)*0.02;
-    lat=ctx.outputLatency||0;
+  // measure audio clock offset and latency once, then keep them fixed (avoids jitter)
+  if(running&&map===null){
+    samples.push([ctx.currentTime-now,ctx.outputLatency||0]);
+    if(samples.length>=60){
+      const pick=(i,q)=>samples.map(x=>x[i]).sort((x,y)=>x-y)[Math.floor(q*(samples.length-1))];
+      map=pick(0,0.9);lat=pick(1,0.5);samples=[];
+      if(!flashOn)last=now+lat-0.5*T;
+    }
   }
+  const sound=running&&map!==null;
+  if(!sound&&!flashOn)return;
+  const delay=sound?lat:0;
   if(last<now-2*T)last=now-0.5*T;
   for(;;){
     const ref=cal+offset/1000;
     const t=ref+Math.ceil((last+0.5*T-ref)/T)*T;
-    if(t-lat>=now+0.12)break;
-    last=Math.max(t,now+lat);
+    if(t-delay>=now+0.12)break;
+    last=Math.max(t,now+delay);
     if(sound)play(Math.max(ctx.currentTime,last+map-lat));
     if(flashOn)queue.push(last);
   }
@@ -154,7 +160,7 @@ mute.onclick=()=>{
     try{navigator.audioSession.type='playback';}catch(e){}
     if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();makeClick();}
     ctx.resume();
-    map=null;
+    map=null;samples=[];
     if(!flashOn)last=clock()-0.5*T;
   }else if(ctx){ctx.suspend();}
 };
@@ -195,7 +201,7 @@ $('cal').onclick=()=>{cal+=offset/1000;offset=0;labels();};
 document.addEventListener('pointerdown',keepAwake);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return;
-  map=null;keepAwake();
+  map=null;samples=[];keepAwake();
   if(ctx&&!muted)ctx.resume();
 });
 
