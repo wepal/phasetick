@@ -44,14 +44,14 @@ button svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;s
 #info[hidden]{display:none}
 #info>div{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 #info h2{font-size:24px}#info h3{font-size:17px}
-#info ol{padding-left:22px}
+#info ul{padding-left:22px}
 #info a{color:#6cb6ff}
 #info .warn{color:var(--dim);font-size:14px}
 #close{height:52px;border-radius:16px}
 button:disabled{color:#5a5d66;cursor:default;filter:none}
 #full .exit,#full.active .enter{display:none}
 #full.active .exit{display:inline}
-#white{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:10}
+#white{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:10;will-change:opacity;transform:translateZ(0)}
 </style>
 </head>
 <body>
@@ -86,21 +86,32 @@ button:disabled{color:#5a5d66;cursor:default;filter:none}
 <div id="white"></div>
 <div id="info" role="dialog" aria-label="Info" hidden><div>
 <h2>PhaseTick</h2>
-<p>Version 0.1 · 2027-01-02<br><a href="https://github.com/wepal/phasetick" target="_blank" rel="noopener">github.com/wepal/phasetick</a></p>
-<h3>Synchronizing two devices</h3>
-<ol>
-<li>Use the same interval on both devices (1000 ms while synchronizing).</li>
-<li>Turn on sound and/or flash on both devices.</li>
-<li>Change the offset on one device until in sync.</li>
-<li>Press Sync.</li>
-</ol>
-<p class="warn">Warning: flashing light can trigger seizures in people with photosensitive epilepsy.</p>
+<p>Version 0.2 · 2027-01-02<br><a href="https://github.com/wepal/phasetick" target="_blank" rel="noopener">github.com/wepal/phasetick</a></p>
+<h3>Step 1: Synchronize two devices</h3>
+<ul>
+<li>Use the same interval on both devices A and B</li>
+<li>Turn on sound and/or flash on both devices A and B</li>
+<li>Adjust the offset on device A until in sync</li>
+<li>Press Sync on device A</li>
+<li>Both devices are now in sync with zero offset</li>
+</ul>
+<h3>Step 2: Measure the speed of sound</h3>
+<ul>
+<li>Move device A far away from device B (at least 50 meters)</li>
+<li>Adjust the offset on device A until in sync</li>
+<li>Calculate: speed_of_sound = distance / offset</li>
+</ul>
+<h3>⚠️ Warning</h3>
+<ul>
+<li>The flash can trigger seizures in people with photosensitive epilepsy, especially at intervals below about 330 ms. Warn your audience before using it.</li>
+<li>The click is loud. Do not hold the device close to your ear.</li>
+</ul>
 <button id="close">Close</button>
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
 const f=$('f'),iv=$('i'),mute=$('mute'),flash=$('flash'),white=$('white'),face=$('face');
-let flashOn=false,queue=[],whiteTimer;
+let flashOn=false,queue=[],whiteUntil=0,isWhite=false;
 let ctx,buf,muted=true,T=0.6,last=0,map=null,lat=0,samples=[],target=null;
 const WINDOW=120; // sliding window of about 3 s, follows a stalling or drifting audio clock
 let count=0,first=null;
@@ -140,8 +151,8 @@ function makeClick(){
     d[k]=Math.sin(2*Math.PI*hz*k/sr+0.01)>=0?env:-env;
   }
 }
-// muted ticks keep playing quietly, so that the audio hardware stays awake
-const QUIET=0.0001;
+// muted ticks keep playing at -60 dB, so that the audio hardware stays awake
+const QUIET=0.001;
 let master;
 function play(when){
   const s=ctx.createBufferSource();
@@ -271,11 +282,11 @@ function draw(){
     const due=queue.shift();
     if(DEBUG)keep(dbg.flash,(now-due)*1000);
     if(due>now-0.1){
-      white.style.opacity=1;
-      clearTimeout(whiteTimer);
-      whiteTimer=setTimeout(()=>white.style.opacity=0,70);
+      whiteUntil=now+0.07;
     }
   }
+  // switch on and off in step with the display refresh
+  if(now<whiteUntil!==isWhite){isWhite=!isWhite;white.style.opacity=isWhite?1:0;}
   requestAnimationFrame(draw);
 }
 let lock=null;
