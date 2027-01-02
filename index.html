@@ -140,8 +140,8 @@ function makeClick(){
     d[k]=Math.sin(2*Math.PI*hz*k/sr+0.01)>=0?env:-env;
   }
 }
-// muted ticks keep playing at -60 dB, so that the audio hardware stays awake
-const QUIET=0.001;
+// muted ticks keep playing quietly, so that the audio hardware stays awake
+const QUIET=0.0001;
 let master;
 function play(when){
   const s=ctx.createBufferSource();
