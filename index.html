@@ -13,61 +13,93 @@
 :root{--bg:#101114;--card:#1c1e23;--fg:#f4f4f5;--dim:#9a9ca3;--red:#ff453a;--blue:#0a84ff}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}
-main{display:flex;flex-direction:column;gap:12px;height:100vh;height:100dvh;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px)}
-#face{flex:1;min-height:180px;width:100%}
-.card{background:var(--card);border-radius:20px;padding:4px 16px}
-.row{padding:8px 0}
+main{display:flex;flex-direction:column;gap:10px;height:100vh;height:100dvh;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 10px)}
+h1{font-size:22px;text-align:center}
+.hint{font-size:14px;color:var(--dim);text-align:center}
+#face{flex:1 1 0;min-height:180px;width:100%}
+.offset{display:flex;justify-content:center;align-items:center;gap:12px;color:var(--red);font-size:36px;font-weight:700;font-variant-numeric:tabular-nums}
+.offset button{width:60px;height:60px;border-radius:18px;display:grid;place-items:center}
+.card{background:var(--card);border-radius:18px;padding:2px 16px}
+.row{padding:6px 0}
 .row+.row{border-top:1px solid #2c2f36}
-.head{display:flex;justify-content:space-between;font-size:15px;color:var(--dim)}
+.head{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
 output{color:var(--fg);font-variant-numeric:tabular-nums;font-weight:600}
-.track{position:relative;height:40px}
-.track.mid::before{content:"";position:absolute;left:calc(50% - 2px);top:-2px;width:4px;height:44px;border-radius:2px;background:var(--dim)}
-input{-webkit-appearance:none;appearance:none;position:relative;width:100%;height:40px;background:transparent;touch-action:none}
-input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#3a3d45}
-input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-12px;border-radius:50%;background:#fff}
-input::-moz-range-track{height:6px;border-radius:3px;background:#3a3d45}
-input::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:50%;background:#fff}
-.bar{display:flex;gap:12px}
-button{height:64px;border:0;border-radius:20px;background:var(--card);color:var(--fg);font:600 18px system-ui,-apple-system,sans-serif;touch-action:manipulation}
+.track{height:36px;touch-action:none}
+input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:36px;background:transparent;pointer-events:none}
+input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#3a3d45}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;background:#fff}
+input::-moz-range-track{height:4px;border-radius:2px;background:#3a3d45}
+input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#fff}
+.bar{display:flex;gap:8px}
+button{border:0;background:var(--card);color:var(--fg);font:600 16px system-ui,-apple-system,sans-serif;touch-action:manipulation;cursor:pointer}
 button:active{filter:brightness(1.4)}
-#cal{flex:1}
-#mute,#flash{width:72px;display:grid;place-items:center}
+.bar button{flex:1 1 0;min-width:0;height:56px;border-radius:16px;display:grid;place-items:center}
+.bar button[hidden]{display:none}
 #mute[aria-pressed="false"],#flash[aria-pressed="true"]{background:var(--blue)}
-#mute svg,#flash svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.offset svg{width:34px;height:34px}
 #mute[aria-pressed="true"] .on,#mute[aria-pressed="false"] .off{display:none}
-#face{touch-action:none;cursor:pointer}
+#face{touch-action:none}
+#info{position:fixed;inset:0;z-index:15;overflow:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 20px);line-height:1.5}
+#info[hidden]{display:none}
+#info>div{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+#info h2{font-size:24px}#info h3{font-size:17px}
+#info ol{padding-left:22px}
+#info a{color:#6cb6ff}
+#info .warn{color:var(--dim);font-size:14px}
+#close{height:52px;border-radius:16px}
+button:disabled{color:#5a5d66;cursor:default;filter:none}
+#full .exit,#full.active .enter{display:none}
+#full.active .exit{display:inline}
 #white{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:10}
 </style>
 </head>
 <body>
 <main>
-<svg id="face" viewBox="-108 -110 216 220" role="img" aria-label="Dial with hand and red click marker">
+<h1>PhaseTick</h1>
+<p class="hint">Drag the red dot to adjust the offset</p>
+<svg id="face" viewBox="-130 -130 260 260" role="img" aria-label="Dial with hand and red click marker">
 <circle r="100" fill="var(--card)" stroke="var(--fg)" stroke-width="2"/>
 <g id="dial" stroke="var(--fg)" fill="var(--fg)"></g>
 <text y="34" text-anchor="middle" font-size="11" fill="var(--dim)">ms</text>
-<g id="mark"><line y1="-85" y2="-100" stroke="var(--red)" stroke-width="5"/><circle cy="-100" r="7" fill="var(--red)"/></g>
 <line id="hand" y1="14" y2="-86" stroke="var(--fg)" stroke-width="4" stroke-linecap="round"/>
 <circle r="6" fill="var(--fg)"/>
+<g id="mark"><line y1="-89" y2="-101" stroke="var(--red)" stroke-width="2"/><circle id="dot" cy="-112" r="12" fill="var(--red)"/></g>
 </svg>
+<div class="offset"><span id="vo" aria-label="Offset" aria-live="polite"></span><button id="reset" aria-label="Reset offset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 3v5h5"/></svg></button></div>
 <div class="card">
 <div class="row"><div class="head"><label for="f">Pitch</label><output id="fo"></output></div><div class="track"><input id="f" type="range" min="500" max="6000" step="50" value="3000"></div></div>
 <div class="row"><div class="head"><label for="i">Interval</label><output id="io"></output></div><div class="track"><input id="i" type="range" min="300" max="1000" step="10" value="600"></div></div>
-<div class="row"><div class="head"><label for="v">Offset</label><output id="vo"></output></div><div class="track mid"><input id="v" type="range" min="-600" max="600" step="1" value="0"></div></div>
 </div>
 <div class="bar">
-<button id="cal">Calibrate</button>
+<button id="full" aria-label="Fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="exit" d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg></button>
 <button id="mute" aria-label="Sound" aria-pressed="true">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="off" d="M17 9l5 6M22 9l-5 6"/><path class="on" d="M16.5 8.5a5 5 0 010 7M19.5 5.5a9 9 0 010 13"/></svg>
 </button>
 <button id="flash" aria-label="Flash" aria-pressed="false">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 9-13h-6z"/></svg>
 </button>
+<button id="cal">Sync</button>
+<button id="about" aria-label="Info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></svg></button>
 </div>
 </main>
 <div id="white"></div>
+<div id="info" role="dialog" aria-label="Info" hidden><div>
+<h2>PhaseTick</h2>
+<p>Version 0.1 · 2027-01-02<br><a href="https://github.com/wepal/phasetick" target="_blank" rel="noopener">github.com/wepal/phasetick</a></p>
+<h3>Synchronizing two devices</h3>
+<ol>
+<li>Use the same interval on both devices (1000 ms while synchronizing).</li>
+<li>Turn on sound and/or flash on both devices.</li>
+<li>Change the offset on one device until in sync.</li>
+<li>Press Sync.</li>
+</ol>
+<p class="warn">Warning: flashing light can trigger seizures in people with photosensitive epilepsy.</p>
+<button id="close">Close</button>
+</div></div>
 <script>
 const $=id=>document.getElementById(id);
-const f=$('f'),iv=$('i'),v=$('v'),mute=$('mute'),flash=$('flash'),white=$('white'),face=$('face');
+const f=$('f'),iv=$('i'),mute=$('mute'),flash=$('flash'),white=$('white'),face=$('face');
 let flashOn=false,queue=[],whiteTimer;
 let ctx,buf,muted=true,T=0.6,last=0,map=null,lat=0,samples=[],target=null;
 const WINDOW=120; // sliding window of about 3 s, follows a stalling or drifting audio clock
@@ -94,8 +126,8 @@ function dial(){
 function labels(){
   $('fo').textContent=f.value+' Hz';
   $('io').textContent=iv.value+' ms';
-  v.min=-iv.value;v.max=iv.value;v.value=offset;
   $('vo').textContent=(offset>0?'+':'')+offset+' ms';
+  $('reset').disabled=$('cal').disabled=offset===0;
   $('mark').setAttribute('transform','rotate('+offset/iv.value*360+')');
 }
 function makeClick(){
@@ -184,6 +216,7 @@ function debugShow(){
     'clicks / late  '+dbg.clicks+' / '+dbg.late
   ].join('\n');
 }
+let prevH=null,prevOffset=0;
 function schedule(){
   if(DEBUG){const p=performance.now();if(dbg.tick)keep(dbg.timer,p-dbg.tick);dbg.tick=p;}
   const running=ctx&&ctx.state==='running';
@@ -209,12 +242,19 @@ function schedule(){
   const sound=running; // also while muted (quietly)
   if(!sound&&!flashOn)return;
   const delay=sound?lat:0;
-  if(last<now-2*T)last=now-0.5*T;
-  for(;;){
-    const ref=cal+offset/1000;
-    const t=ref+Math.ceil((last+0.5*T-ref)/T)*T;
-    if(t-delay>=now+0.12)break;
-    last=Math.max(t,now+delay);
+  // click only when hand and dot really meet, looking slightly ahead
+  const h=now+delay+0.12;
+  if(prevH===null||Math.abs(h-prevH)>0.5*T){prevH=h-0.025;prevOffset=offset;}
+  let moved=(offset-prevOffset)/1000;
+  moved-=T*Math.round(moved/T); // wrapping around is no movement
+  const d=(h-prevH-moved)/T; // change of the angle between hand and dot, in turns
+  const x=(((h-cal-offset/1000)/T)%1+1)%1;
+  prevH=h;prevOffset=offset;
+  const hand=d>0&&x<d,dotPasses=d<0&&x-d>=1;
+  if(!hand&&!dotPasses)return;
+  const t=Math.max(hand?h-x*T:now+delay,now+delay);
+  if(t-last<0.1)return;
+  last=t;
     if(sound){
       if(DEBUG)debugClick(last+map-delay);
       play(Math.max(ctx.currentTime,last+map-delay));
@@ -223,7 +263,6 @@ function schedule(){
       map=ease(map,target[0]);lat=ease(lat,target[1]);
     }
     if(flashOn)queue.push(last);
-  }
 }
 function draw(){
   const now=clock(),p=(((now-cal)/T)%1+1)%1;
@@ -260,39 +299,76 @@ mute.onclick=()=>{
   master.gain.setValueAtTime(muted?QUIET:1,ctx.currentTime);
 };
 iv.oninput=()=>{T=iv.value/1000;dial();labels();};
-v.oninput=()=>{offset=Number(v.value);labels();};
 flash.onclick=()=>{
   flashOn=!flashOn;
   flash.setAttribute('aria-pressed',flashOn);
   queue=[];
   if(flashOn&&muted)last=clock()-0.5*T;
 };
-function point(e){
+// the red dot and the slider thumbs can only be dragged, never jump
+const dot=$('dot');
+function turnAt(e){
   const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(face.getScreenCTM().inverse());
-  return {r:Math.hypot(q.x,q.y),turn:Math.atan2(q.x,-q.y)/(2*Math.PI)};
-}
-function setMark(turn,follow){
-  const ms=Number(iv.value),d=turn-offset/ms,grab=Math.abs(d-Math.round(d))<0.04;
-  let x=turn*ms;
-  if(follow||grab){
-    x+=Math.round((offset-x)/ms)*ms;
-    const max=Math.max(ms,Math.abs(offset));
-    if(x>max)x-=ms;
-    if(x<-max)x+=ms;
-  }
-  offset=Math.round(x);
-  labels();
+  return Math.atan2(q.x,-q.y)/(2*Math.PI);
 }
 let drag=null;
 face.addEventListener('pointerdown',e=>{
-  const q=point(e);
-  if(drag!==null||q.r<55||q.r>125)return;
-  drag=e.pointerId;face.setPointerCapture(drag);setMark(q.turn,false);
+  const b=dot.getBoundingClientRect();
+  if(drag||Math.hypot(e.clientX-b.x-b.width/2,e.clientY-b.y-b.height/2)>28)return;
+  drag={id:e.pointerId,turn:turnAt(e),value:offset};
+  face.setPointerCapture(e.pointerId);
 });
-face.addEventListener('pointermove',e=>{if(e.pointerId===drag)setMark(point(e).turn,true);});
+face.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const turn=turnAt(e);
+  let d=turn-drag.turn;d-=Math.round(d);
+  drag.turn=turn;
+  if(!d)return;
+  // wraps around at half an interval, also brings a too large offset back into range
+  const ms=Number(iv.value),x=drag.value+d*ms;
+  drag.value=x-ms*Math.round(x/ms);
+  offset=Math.round(drag.value);
+  labels();
+});
 face.addEventListener('lostpointercapture',()=>drag=null);
+for(const input of [f,iv]){
+  const track=input.parentElement,thumb=26;
+  let from=null;
+  track.addEventListener('pointerdown',e=>{
+    const b=input.getBoundingClientRect();
+    const x=b.left+thumb/2+(input.value-input.min)/(input.max-input.min)*(b.width-thumb);
+    if(from||Math.abs(e.clientX-x)>24)return;
+    from={id:e.pointerId,x:e.clientX,value:Number(input.value),scale:(input.max-input.min)/(b.width-thumb)};
+    track.setPointerCapture(e.pointerId);
+  });
+  track.addEventListener('pointermove',e=>{
+    if(!from||e.pointerId!==from.id)return;
+    const old=input.value;
+    input.value=from.value+(e.clientX-from.x)*from.scale;
+    if(input.value!==old)input.dispatchEvent(new Event('input'));
+  });
+  track.addEventListener('lostpointercapture',()=>from=null);
+}
+$('reset').onclick=()=>{offset=prevOffset=0;labels();};
+$('about').onclick=()=>{$('info').hidden=false;};
+$('close').onclick=()=>{$('info').hidden=true;};
+const root=document.documentElement;
+document.addEventListener('fullscreenchange',()=>$('full').classList.toggle('active',!!document.fullscreenElement));
+$('full').hidden=!document.fullscreenEnabled;
+$('full').onclick=()=>{
+  const p=document.fullscreenElement?document.exitFullscreen():root.requestFullscreen();
+  if(p)p.catch(()=>{});
+};
+// keep the red dot as large as a slider thumb, outside of the dial
+new ResizeObserver(()=>{
+  const b=face.getBoundingClientRect(),scale=Math.max(0.3,(Math.min(b.width,b.height)-78)/204);
+  const r=13/scale,half=102+3*r;
+  dot.setAttribute('r',r);dot.setAttribute('cy',-101-2*r); // gap of one radius to the dial
+  $('mark').firstElementChild.setAttribute('y2',-101-2*r);
+  face.setAttribute('viewBox',[-half,-half,2*half,2*half].join(' '));
+}).observe(face);
 f.oninput=()=>{makeClick();labels();};
-$('cal').onclick=()=>{cal+=offset/1000;offset=0;labels();};
+$('cal').onclick=()=>{cal+=offset/1000;offset=prevOffset=0;labels();};
 document.addEventListener('pointerdown',()=>{startAudio();keepAwake();});
 document.addEventListener('pointerup',startAudio);
 document.addEventListener('keydown',startAudio);
