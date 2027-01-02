@@ -2,24 +2,28 @@
 
 A phone-friendly metronome with an adjustable time offset, built for measuring the speed of sound.
 
-**▶ Open PhaseTick: https://wepal.github.io/phasetick/**
+**▶ Launch here: https://wepal.github.io/phasetick/**
 
-<img width="368" height="524" alt="image" src="https://github.com/user-attachments/assets/9b49bcf2-f896-456f-8a6c-c7ae4c4a670b" />
+<img width="345" height="524" alt="image" src="https://github.com/user-attachments/assets/64d8c9e1-ae74-4f23-9a83-f05250a78f3b" />
 
 ## Features
 
-- Loud click with adjustable **pitch**
-- **Interval** from 300 to 1000 ms, shown on a dial with a rotating hand
-- **Offset** in ms: use the slider, or tap or drag the red marker on the dial
-- **Calibrate** to align two devices
-- Sound and screen flash can be switched on separately (both are off at start)
+- Loud click with adjustable offset, pitch and interval
+- Sound and screen flash can be switched on separately
 
-## Synchronizing two devices
+## Step 1: Synchronize two devices
 
-2. Use the same interval on both devices.
-3. Turn on sound and/or flash on both devices.
-4. Change the offset on one device until in sync.
-5. Press **Calibrate**.
+- Use the same interval on both devices A and B
+- Turn on sound and/or flash on both devices A and B
+- Adjust the offset on device A until in sync
+- Press **Sync** on device A
+- Both devices are now in sync with zero offset
+
+## Step 2: Measure the speed of sound
+
+- Move device A far away from device B (at least 50 meters)
+- Adjust the offset on device A until in sync
+- Calculate: speed_of_sound = distance / offset
 
 ## ⚠️ Warning
 
